@@ -163,13 +163,21 @@
       var rows = document.querySelectorAll('#mech .rules tbody tr');
       if (rows.length !== 4) throw new Error('机制表行数不对：' + rows.length);
 
-      // 图片兜底：故意指到不存在的文件，应该自动换成 base64（预览环境常常不让加载 img/）
+      // 首屏不该包含 base64 兜底脚本（它 700 KB，会拖慢两个表格）
+      if (document.querySelector('script[src="js/refs.js"]')) throw new Error('refs.js 又回到首屏了');
+
+      // 图片兜底：故意指到不存在的文件，应该按需加载 refs.js 再换成 base64
+      // （预览环境常常不让加载 img/）。因为是异步拉脚本，这里轮询最多 5 秒。
       var probe = imgs[0];
       var before = probe.getAttribute('src');
+      var tries = 0;
       probe.setAttribute('src', 'img/__missing__.jpg');
-      setTimeout(function () {
+      (function waitFallback() {
         try {
-          if (String(probe.getAttribute('src')).indexOf('data:') !== 0) throw new Error('图片兜底没生效');
+          if (String(probe.getAttribute('src')).indexOf('data:') !== 0) {
+            if (++tries < 50) return setTimeout(waitFallback, 100);
+            throw new Error('图片兜底没生效');
+          }
           probe.setAttribute('src', before);
           if (errors.length) throw new Error('页面报错：' + errors.join(' | '));
           log('PASS');
@@ -178,7 +186,7 @@
           log('FAIL: ' + (e2 && e2.message ? e2.message : e2));
           document.title = 'SELFTEST FAIL';
         }
-      }, 500);
+      })();
     } catch (e) {
       log('FAIL: ' + (e && e.message ? e.message : e));
       if (errors.length) log('捕获的错误：' + errors.join(' | '));

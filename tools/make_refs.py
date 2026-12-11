@@ -12,13 +12,15 @@ import os
 
 from PIL import Image
 
+# 宽度和质量的取舍：手机上这些图最大也就显示到 ~700px 宽，1200px 已经够放大看；
+# 质量 72 比 80 小三分之一，肉眼看不出差别。
 SRC = [
-    ("pillar-door", "img/pillar-door.webp", 1500),
-    ("pillar-side", "img/pillar-side.webp", 1500),
-    ("floor-axes", "img/floor-axes.webp", 1500),
-    ("floor-grid", "img/floor-grid.webp", 1500),
-    ("platform", "img/platform.webp", 1500),
-    ("platform-top", "img/platform-top.png", 1100),
+    ("pillar-door", "img/pillar-door.webp", 1200),
+    ("pillar-side", "img/pillar-side.webp", 1200),
+    ("floor-axes", "img/floor-axes.webp", 1200),
+    ("floor-grid", "img/floor-grid.webp", 1200),
+    ("platform", "img/platform.webp", 1200),
+    ("platform-top", "img/platform-top.png", 1000),
 ]
 
 out = {}
@@ -27,7 +29,7 @@ for key, path, maxw in SRC:
     if im.width > maxw:
         im = im.resize((maxw, round(im.height * maxw / im.width)), Image.LANCZOS)
     buf = io.BytesIO()
-    im.save(buf, "JPEG", quality=80, optimize=True, progressive=True)
+    im.save(buf, "JPEG", quality=72, optimize=True, progressive=True)
     data = buf.getvalue()
     with open("img/%s.jpg" % key, "wb") as f:
         f.write(data)

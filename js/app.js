@@ -7,6 +7,21 @@
 
   var S = Engine.createState([]);
   var current = null;          // 当前指令
+  // 图片的 base64 兜底（js/refs.js，700 KB 左右）不进首屏关键路径：
+  // 只有某张图真的加载失败时才去拉它，否则两个 8x8 表格要等它下完才出来。
+  var refsPromise = null;
+  function ensureRefs() {
+    if (window.REF_IMG) return Promise.resolve(window.REF_IMG);
+    if (refsPromise) return refsPromise;
+    refsPromise = new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = 'js/refs.js';
+      s.onload = function () { resolve(window.REF_IMG || {}); };
+      s.onerror = function () { refsPromise = null; resolve({}); };
+      document.head.appendChild(s);
+    });
+    return refsPromise;
+  }
   var planSig = '';            // 当前执行清单的签名，用来判断勾选要不要清空
   var checked = new Set();     // 执行清单里已勾掉的序号
   var lastTile = null;         // 上一次上报的格子，用于高亮
@@ -355,12 +370,17 @@
     var box = document.getElementById('lightbox');
     if (!box) return;
     Array.prototype.forEach.call(document.querySelectorAll('.refs img'), function (img) {
-      // 有些预览环境不放行 img/ 下的文件（只给 html/css/js），那就换成 base64 兜底
+      // 有些预览环境不放行 img/ 下的文件（只给 html/css/js），那就换成 base64 兜底。
+      // 兜底脚本是按需加载的，所以这里要等 Promise，不能同步判断。
       var fallback = function () {
         var key = img.getAttribute('data-ref');
-        if (!key || !window.REF_IMG || !window.REF_IMG[key]) return;
-        if (img.getAttribute('src') === window.REF_IMG[key]) return;
-        img.setAttribute('src', window.REF_IMG[key]);
+        if (!key) return;
+        ensureRefs().then(function (map) {
+          var data = map && map[key];
+          if (!data) return;
+          if (img.getAttribute('src') === data) return;
+          img.setAttribute('src', data);
+        });
       };
       img.addEventListener('error', fallback);
       if (img.complete && !img.naturalWidth) fallback();
@@ -391,6 +411,7 @@
   window.__app = {
     state: function () { return S; },
     current: function () { return current; },
+    ensureRefs: ensureRefs,
     render: render
   };
 })();
