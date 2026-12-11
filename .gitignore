@@ -1,0 +1,14 @@
+﻿# 由 tools/make_refs.py 生成的 base64 兜底图，仓库里保留 js/refs.js 即可
+img/*.webp
+img/*.png
+
+# 本地自测临时产物
+selftest_dom.html
+selftest_err.txt
+shot*.png
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+node_modules/
+*.log

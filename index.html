@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点地灯 · 引导（A Conflict）</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>点地灯</h1>
+    <span class="sub">战地1 · 银牌彩蛋 A Conflict · 第二阶段</span>
+  </div>
+  <div class="badge" id="phaseBadge">推演中</div>
+</header>
+
+<main>
+  <section class="card tips-card" id="tips">
+    <details class="tips" open>
+      <summary>Tips</summary>
+      <ol>
+        <li>选德军摸你穷带磁吸地雷能炸墙，可以少跑腿</li>
+        <li>和石柱交互尽量不要出错，要确认听到咔哒声，延迟高可能要多等一会</li>
+        <li>不要长时间挂机，会被ea肘击</li>
+        <li>最后没通关，先回去核对沙包</li>
+      </ol>
+    </details>
+  </section>
+
+  <section class="card instruction">
+    <div class="kicker" id="stepKicker">下一步</div>
+    <div class="big" id="instructionText">先填左边的沙包表（12 格）</div>
+    <div class="expect" id="expectText"></div>
+    <div class="pendingline">
+      游戏里当前待配对：<b id="pendingText">无</b>
+    </div>
+  </section>
+
+  <div class="boardwrap">
+    <section class="card">
+      <h2>沙包 · 目标<span class="tag">点格子改动</span></h2>
+      <div class="grid" id="targetGrid"></div>
+      <div class="foot" id="targetFoot">0 / 12</div>
+    </section>
+
+    <section class="card">
+      <h2>地灯 · 当前<span class="tag">点变了的格子</span></h2>
+      <div class="grid" id="litGrid"></div>
+      <div class="foot">刚亮/刚灭的那一格，点它。</div>
+    </section>
+  </div>
+
+  <section class="actions">
+    <button class="btn ghost" id="btnNoChange">这一步没变化</button>
+    <button class="btn ghost" id="btnUndo">撤销一步</button>
+    <button class="btn ghost" id="btnReset" title="只清空推断记录，地灯表保持你最后同步的样子">重来</button>
+    <button class="btn ghost" id="btnClearLit" title="连地灯表一起清零，从零开始">清空地灯</button>
+  </section>
+
+  <section class="card plan" id="planCard" hidden>
+    <h2>执行清单 <span class="tag">按顺序，勾掉做完的</span></h2>
+    <ol id="planList" class="planlist"></ol>
+    <button class="btn primary" id="btnPlanDone">已勾选的都按完了，同步</button>
+  </section>
+
+  <section class="card">
+    <h2>柱子身份 <span class="tag" id="pillarTag">待推断</span></h2>
+    <div class="chips" id="pillarChips"></div>
+    <p class="note">编号对照见下面的<a href="#refs">对照图</a>。柱子身份每局重排，只能靠实测推断，不能按位置猜。</p>
+  </section>
+
+  <section class="card" id="refs">
+    <h2>对照图 <span class="tag">点图放大</span></h2>
+    <div class="refs">
+      <figure>
+        <img src="img/pillar-door.jpg" data-ref="pillar-door" alt="正面柱位 1 到 8">
+        <figcaption><b>柱位 1–8</b>有正门的那一面，从左往右数。</figcaption>
+      </figure>
+      <figure>
+        <img src="img/pillar-side.jpg" data-ref="pillar-side" alt="侧面柱位 9 到 16">
+        <figcaption><b>柱位 9–16</b>侧面那排，两端标了「门」的是边界。</figcaption>
+      </figure>
+      <figure>
+        <img src="img/floor-axes.jpg" data-ref="floor-axes" alt="地板行列方向">
+        <figcaption><b>地板行列</b>红箭头是数数方向；和网页表格一样，第 1 行离你最近，第 1 列在最左。</figcaption>
+      </figure>
+      <figure>
+        <img src="img/floor-grid.jpg" data-ref="floor-grid" alt="地灯 8x8 网格">
+        <figcaption><b>地灯网格</b>从大厅看地板：最靠你的一排是第 1 行，最左边是第 1 列。数着格子点，亮格位置和右边表格一一对应。</figcaption>
+      </figure>
+      <figure>
+        <img src="img/platform.jpg" data-ref="platform" alt="雕像台阶全貌">
+        <figcaption><b>台阶全貌</b>12 个沙包就摆在雕像周围这圈台阶上。</figcaption>
+      </figure>
+      <figure>
+        <img class="fit" src="img/platform-top.jpg" data-ref="platform-top" alt="台阶分隔俯视图">
+        <figcaption><b>台阶分隔（俯视）</b>用彩色的分隔去数沙包在第几段。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="card log">
+    <h2>记录 <span class="tag">最近 8 条</span></h2>
+    <ul id="logList"></ul>
+  </section>
+
+  <section class="card mech" id="mech">
+    <h2>石柱机制详解 <span class="tag">想知道原理的看这里</span></h2>
+    <p class="lede">工具已经替你把推理做了，这一节只是讲清楚它背后的规则。不看也能用。</p>
+
+    <h3>一、目标</h3>
+    <p>把大厅地板的 <b>8×8 地灯</b>点成和雕像前台阶上 <b>12 个沙包</b>的位置完全一致——恰好这 12 格亮，其余全灭。初始全灭，没有次数限制，也没有超时。</p>
+
+    <h3>二、两套 8×8，位置不同</h3>
+    <ul>
+      <li><b>地灯</b>：大厅后部地板，8×8 共 64 格，每格可亮可灭。</li>
+      <li><b>沙包</b>：雕像前台阶，物理上是一圈圈台阶，逻辑上同样按 8×8 划分，12 个沙包随机分布。</li>
+      <li>两套在不同地方，靠对照图把沙包位置“翻译”成 8×8 坐标，这一步只能人眼看。</li>
+    </ul>
+
+    <h3>三、16 根柱子</h3>
+    <ul>
+      <li>大厅两侧各 8 根，共 16 根可交互石柱。</li>
+      <li>每根柱子对应网格的一整<b>行</b>或一整<b>列</b>：8 根行柱 + 8 根列柱。</li>
+      <li>哪根是行、哪根是列、对应第几行第几列，<b>每局完全重新随机</b>，所以不能按位置猜，只能边试边推。</li>
+      <li>一根行柱 + 一根列柱同时生效 → 翻转它们交叉的那一格。</li>
+    </ul>
+
+    <h3>四、按键规则</h3>
+    <p>游戏内部只记一个变量：<b>待配对</b>（上一根被按下的柱子），玩家看不见。</p>
+    <table class="rules">
+      <thead><tr><th>当前待配对</th><th>你按</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>空</td><td>A</td><td>只记住 A，画面没有任何反应</td></tr>
+        <tr><td>A</td><td>B，且 A、B 一横一竖</td><td><b>翻转</b>交叉的那一格，待配对清空</td></tr>
+        <tr><td>A</td><td>B，且 A、B 同为行或同为列</td><td>无反应，待配对<b>变成 B</b></td></tr>
+        <tr><td>A</td><td>再按 A</td><td>无反应，待配对仍是 A</td></tr>
+      </tbody>
+    </table>
+
+    <h3>五、两条推论（页面判断的依据）</h3>
+    <ol>
+      <li>除了开局和每次成功翻牌之后，<b>任意连续两次按键都在测一对柱子</b>。</li>
+      <li>没有“主动清空待配对”的操作——想清空只能靠成功翻一次牌。所以每按一下，待配对都会变，哪怕它没翻牌。</li>
+    </ol>
+
+    <h3>六、翻牌与通关</h3>
+    <ul>
+      <li>同一对按两次（1,2 或 2,1 都行）= 恢复原状。</li>
+      <li>成功翻牌一定伴随地灯变化，不会“配对成功但没反应”。</li>
+      <li>任意时刻亮格集合等于沙包集合（恰好 12 格）就通关：四周起烟 + 一阵音效。</li>
+      <li>试验阶段点亮的多余格子，收尾时按各自那一对灭掉即可；已经对上的不用动。</li>
+    </ul>
+
+    <h3>七、一串真实操作</h3>
+    <pre>按 1        待配对=1
+按 2        (1,2) 同类 → 没变化，待配对=2
+按 3        (2,3) 有效 → 翻一格，待配对清空
+按 1        待配对=1
+按 3        (1,3) 有效 → 再翻一格</pre>
+    <p>如果这两次翻出的格子同行或同列，就能判断 3 是哪一轴、1 和 2 是另一轴——工具就是这么一步步把 16 根柱子认全的。</p>
+  </section>
+</main>
+
+<div id="lightbox" hidden></div>
+
+<script src="js/refs.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+<script>
+  // 只在 index.html?selftest=1 时加载自动界面测试
+  if (location.search.indexOf('selftest') >= 0) {
+    var s = document.createElement('script');
+    s.src = 'tests/selftest.js';
+    document.body.appendChild(s);
+  }
+</script>
+</body>
+</html>
